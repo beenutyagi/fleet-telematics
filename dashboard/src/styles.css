@@ -1,0 +1,135 @@
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --hover: rgba(11, 11, 11, 0.05);
+  --series-1: #257de0;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b;
+    --surface: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.1);
+    --hover: rgba(255, 255, 255, 0.07);
+    --series-1: #338ced;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+main { max-width: 1600px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+h1, h2, h3, dl, dd, ul, figure, p { margin: 0; }
+h1 { font-size: 20px; }
+h2 { font-size: 16px; }
+h3 { font-size: 14px; }
+ul { padding: 0; list-style: none; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
+
+.muted { color: var(--text-secondary); font-weight: 400; }
+.empty, .error { padding: 16px; color: var(--text-secondary); }
+.error { color: var(--text-primary); border-left: 3px solid var(--critical); }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.connection { margin-left: auto; }
+
+.dot {
+  display: inline-block; width: 10px; height: 10px; margin-right: 6px;
+  border-radius: 50%; border: 2px solid transparent; background: var(--text-secondary);
+}
+.dot.moving { background: var(--series-1); }
+.dot.offline { background: transparent; border-color: var(--text-secondary); }
+.dot.alert, .connection.lost .dot { background: var(--critical); }
+.connection.live .dot { background: var(--good); }
+.connection.connecting .dot { background: var(--warning); }
+
+.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+.tiles div { padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.tiles dt { color: var(--text-secondary); }
+.tiles dd { font-size: 28px; font-weight: 600; line-height: 1.2; }
+
+.overview { display: grid; grid-template-columns: 380px minmax(0, 1fr) 300px; gap: 16px; height: 520px; }
+.fleet, .alerts { display: flex; flex-direction: column; min-height: 0; }
+.fleet h2, .alerts h2 { padding: 12px 16px; }
+.scroll { flex: 1; overflow-y: auto; min-height: 0; }
+
+.filters { display: flex; gap: 8px; padding: 0 16px 12px; }
+.filters input { flex: 1; min-width: 0; }
+.filters input, .filters select {
+  padding: 6px 8px; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px;
+}
+
+table { width: 100%; border-collapse: collapse; }
+th { color: var(--text-secondary); font-weight: 400; text-align: left; }
+th.number { text-align: right; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+.fleet th { position: sticky; top: 0; background: var(--surface); }
+.fleet th:first-child, .fleet td:first-child { padding-left: 16px; }
+.fleet th:last-child, .fleet td:last-child { padding-right: 16px; }
+.fleet tbody tr { cursor: pointer; }
+.fleet tbody tr:hover, .fleet tr.selected { background: var(--hover); }
+.fleet tr.selected td:first-child { box-shadow: inset 3px 0 var(--series-1); }
+.fleet td button { padding: 0; background: none; border: 0; font-weight: 600; cursor: pointer; }
+.badge { margin-left: 6px; padding: 1px 6px; border: 1px solid var(--critical); border-radius: 9px; font-size: 12px; }
+
+.alerts li { border-bottom: 1px solid var(--grid); }
+.alerts li button {
+  display: grid; gap: 2px; width: 100%; padding: 8px 16px;
+  background: none; border: 0; text-align: left; cursor: pointer;
+}
+.alerts li button:hover { background: var(--hover); }
+.alert-title { display: flex; align-items: center; font-weight: 600; }
+.resolved .alert-title { font-weight: 400; }
+.alert-state { margin-left: auto; color: var(--text-secondary); font-weight: 400; }
+
+/* Keeps Leaflet's high z-indexes inside the map panel. */
+.map { position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; }
+.map-canvas { flex: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 16px; color: var(--text-secondary); }
+.fence-key { display: inline-block; width: 18px; margin-right: 6px; border-top: 2px dashed var(--text-secondary); vertical-align: middle; }
+
+.detail { padding: 16px; display: grid; gap: 16px; }
+.detail > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ranges { margin-left: auto; display: flex; gap: 4px; }
+.ranges button { padding: 4px 10px; background: none; border: 1px solid var(--axis); border-radius: 6px; cursor: pointer; }
+.ranges button[aria-pressed='true'] { border-color: var(--series-1); box-shadow: inset 0 0 0 1px var(--series-1); font-weight: 600; }
+.charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.chart figcaption { display: flex; justify-content: space-between; }
+.tooltip { display: grid; padding: 6px 10px; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; }
+.tables { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.tables > * { overflow-x: auto; }
+summary { cursor: pointer; font-weight: 600; }
+
+@media (max-width: 1100px) {
+  .overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: auto; }
+  .map { grid-column: 1 / -1; grid-row: 1; height: 420px; }
+  .fleet, .alerts { height: 420px; }
+  .charts { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 700px) {
+  .overview, .tables { grid-template-columns: minmax(0, 1fr); }
+  .tiles { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+}

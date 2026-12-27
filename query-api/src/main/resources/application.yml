@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: query-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fleet}
+    username: ${DB_USER:fleet}
+    password: ${DB_PASSWORD:}
+    hikari:
+      read-only: true
+      data-source-properties:
+        # PostgreSQL itself refuses writes from this service.
+        readOnlyMode: always
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+    async:
+      # Live streams stay open until the browser leaves.
+      request-timeout: -1
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      # Live updates only: history comes from the database.
+      auto-offset-reset: latest
+      isolation-level: read_committed
+    listener:
+      type: batch
+
+query:
+  max-live-clients: 100
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:}

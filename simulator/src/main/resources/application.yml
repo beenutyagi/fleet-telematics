@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: simulator
+
+simulator:
+  enabled: true
+  ingestion-url: ${INGESTION_URL:http://localhost:8081}
+  api-key: ${INGESTION_API_KEY:}
+  vehicles: ${SIMULATOR_VEHICLES:50}
+  seed: ${SIMULATOR_SEED:42}
+  interval: 1s
+  start-time: ${SIMULATOR_START_TIME:}
+  incident-interval: 15m
+  faults:
+    duplicate: 0.02
+    out-of-order: 0.02
+    late: 0.01
+    invalid: 0.005
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:}

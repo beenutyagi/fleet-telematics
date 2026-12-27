@@ -1,0 +1,149 @@
+name: fleet-telematics
+
+# Every published port is bound to 127.0.0.1, so nothing is reachable from the network.
+
+x-java-service: &java-service
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
+    interval: 10s
+    timeout: 3s
+    retries: 6
+    start_period: 90s
+    start_interval: 2s
+
+x-db-env: &db-env
+  DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-fleet}
+  DB_USER: ${POSTGRES_USER:-fleet}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init-env.sh first}
+
+services:
+  kafka:
+    image: apache/kafka:4.4.0
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # One broker, so internal topics can only have one replica.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "KAFKA_HEAP_OPTS=-Xmx128m /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+      start_interval: 3s
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fleet}
+      POSTGRES_USER: ${POSTGRES_USER:-fleet}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init-env.sh first}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+
+  ingestion-api:
+    <<: *java-service
+    image: fleet-telematics/ingestion-api
+    build: { context: ., args: { MODULE: ingestion-api } }
+    mem_limit: 384m
+    environment:
+      LOG_FORMAT: ecs
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      INGESTION_RATE_PER_SECOND: ${INGESTION_RATE_PER_SECOND:-50}
+      INGESTION_RATE_BURST: ${INGESTION_RATE_BURST:-100}
+      INGESTION_API_KEY: ${INGESTION_API_KEY:?Run scripts/init-env.sh first}
+    ports: ["127.0.0.1:8081:8080"]
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  processor:
+    <<: *java-service
+    image: fleet-telematics/processor
+    build: { context: ., args: { MODULE: processor } }
+    mem_limit: 768m
+    environment:
+      <<: *db-env
+      LOG_FORMAT: ecs
+      STATE_DIR: /app/state
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports: ["127.0.0.1:8083:8080"]
+    depends_on:
+      kafka: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+
+  query-api:
+    <<: *java-service
+    image: fleet-telematics/query-api
+    build: { context: ., args: { MODULE: query-api } }
+    mem_limit: 384m
+    environment:
+      <<: *db-env
+      LOG_FORMAT: ecs
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports: ["127.0.0.1:8082:8080"]
+    depends_on:
+      kafka: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      # The processor creates the database tables.
+      processor: { condition: service_healthy }
+
+  simulator:
+    <<: *java-service
+    image: fleet-telematics/simulator
+    build: { context: ., args: { MODULE: simulator } }
+    mem_limit: 256m
+    environment:
+      LOG_FORMAT: ecs
+      INGESTION_URL: http://ingestion-api:8080
+      SIMULATOR_VEHICLES: ${SIMULATOR_VEHICLES:-50}
+      SIMULATOR_SEED: ${SIMULATOR_SEED:-42}
+      INGESTION_API_KEY: ${INGESTION_API_KEY:?Run scripts/init-env.sh first}
+    ports: ["127.0.0.1:8084:8080"]
+    depends_on:
+      ingestion-api: { condition: service_healthy }
+
+  dashboard:
+    image: fleet-telematics/dashboard
+    build: ./dashboard
+    restart: unless-stopped
+    mem_limit: 64m
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      query-api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+      start_interval: 1s
+
+volumes:
+  kafka-data:
+  postgres-data:

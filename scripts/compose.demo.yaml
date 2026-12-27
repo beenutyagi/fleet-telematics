@@ -1,0 +1,10 @@
+# Used by demo-restart.sh: no published ports, and quicker final statistics.
+services:
+  ingestion-api:
+    ports: !reset []
+  processor:
+    ports: !reset []
+    environment:
+      PROCESSOR_SILENCE_LIMIT: 20s
+  simulator:
+    ports: !reset []

@@ -1,0 +1,15 @@
+# Used by load-test.sh: no published ports, and no simulated faults. A deliberately late event would look
+# like a slow system.
+services:
+  ingestion-api:
+    ports: !reset []
+  processor:
+    ports: !reset []
+  simulator:
+    ports: !reset []
+    environment:
+      SIMULATOR_FAULTS_DUPLICATE: 0
+      SIMULATOR_FAULTS_OUTOFORDER: 0
+      SIMULATOR_FAULTS_LATE: 0
+      SIMULATOR_FAULTS_INVALID: 0
+      SIMULATOR_INCIDENTINTERVAL: 0s

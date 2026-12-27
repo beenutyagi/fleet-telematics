@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: ingestion-api
+  threads:
+    virtual:
+      enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      fail-fast: true
+    producer:
+      acks: all
+      compression-type: lz4
+      properties:
+        enable.idempotence: true
+        linger.ms: 5
+        # Answer the sender within about 15 seconds when Kafka is down.
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+
+ingestion:
+  api-key: ${INGESTION_API_KEY:}
+  allowed-origins: ${INGESTION_ALLOWED_ORIGINS:}
+  max-body-bytes: 1048576
+  max-batch-size: 500
+  max-event-age: 7d
+  max-clock-skew: 5m
+  rate-limit:
+    requests-per-second: ${INGESTION_RATE_PER_SECOND:50}
+    burst: ${INGESTION_RATE_BURST:100}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:}

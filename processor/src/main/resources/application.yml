@@ -1,0 +1,74 @@
+spring:
+  application:
+    name: processor
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fleet}
+    username: ${DB_USER:fleet}
+    password: ${DB_PASSWORD:}
+    hikari:
+      data-source-properties:
+        # Sends a batch of inserts as one statement, so a batch must not contain the same key twice.
+        reWriteBatchedInserts: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      fail-fast: true
+    consumer:
+      auto-offset-reset: earliest
+      isolation-level: read_committed
+      max-poll-records: 1000
+      properties:
+        session.timeout.ms: 15000
+    listener:
+      type: batch
+    streams:
+      application-id: fleet-processor
+      state-dir: ${STATE_DIR:target/streams-state}
+      properties:
+        processing.guarantee: exactly_once_v2
+        num.stream.threads: 2
+        # After a crash, Kafka waits this long before giving the work to the restarted processor.
+        consumer.session.timeout.ms: 15000
+        rocksdb.config.setter: io.fleet.processor.streams.BoundedMemoryRocksDb
+        # The duplicate store remembers minutes, so its backup topic does not need the default extra day.
+        windowstore.changelog.additional.retention.ms: 3600000
+
+processor:
+  deduplication-window: 10m
+  stats-window: 1m
+  late-limit: 2m
+  trip-gap: 5m
+  moving-speed-kmh: 5
+  silence-limit: 3m
+  retention-days: 7
+  alerts:
+    overspeed-kmh: 80
+    overspeed-clear-kmh: 75
+    overheat-c: 110
+    overheat-clear-c: 105
+    fuel-drop-points: 8
+    fuel-drop-window: 1m
+    offline-after: 1m
+    geofence:
+      latitude: 12.9716
+      longitude: 77.5946
+      radius-km: 20
+      clear-radius-km: 19.5
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,streams
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:}
